@@ -41,7 +41,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-lg font-extrabold tracking-tight text-slate-900">EDC Command Center Pro</h1>
-            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">v4.4 LENGKAP</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">v4.5 EXCEL FIX</span>
           </div>
           <p class="text-xs text-slate-500 font-medium">Batch Excel Harian • Pending & Report Done • Database Leader MERi • Input WA</p>
         </div>
@@ -152,7 +152,7 @@
                 <span class="w-2 h-5 rounded-full bg-emerald-500"></span>
                 Upload File Excel Laporan Tiket Harian
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">Mendukung upload file <b>Laporan Tiket</b> maupun file <b>Request Tiket (Channel)</b>. Tiket Done otomatis masuk ke tab <b>Report Done</b>.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Mendukung format <b>laporan_tiket_*.xlsx</b> (Tiket ID, Nama Merchant, Tag, Kabupaten / Kota) maupun file <b>Request Tiket (Channel)</b>.</p>
             </div>
             <button onclick="resetBatchPreview()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 transition">Reset File</button>
           </div>
@@ -216,9 +216,9 @@
                   <th class="py-2.5 px-3">Ticket ID</th>
                   <th class="py-2.5 px-3">Kat</th>
                   <th class="py-2.5 px-3">Status</th>
-                  <th class="py-2.5 px-3">Channel</th>
                   <th class="py-2.5 px-3">TID</th>
                   <th class="py-2.5 px-3">Merchant</th>
+                  <th class="py-2.5 px-3">Kendala / Tag</th>
                   <th class="py-2.5 px-3">Start SLA</th>
                   <th class="py-2.5 px-3">Team Leader</th>
                   <th class="py-2.5 px-3">Sumber</th>
@@ -384,7 +384,7 @@
       { ro: "JAKARTA", leader: "Muhammad Fazri", area: "JAKBAR, TANGERANG, TANGSEL", keywords: ["JAKBAR", "JAKARTA BARAT", "TANGERANG", "TANGSEL", "SERPONG", "BSD", "CIPUTAT", "PAMULANG", "CILEDUG", "BANTEN", "SERANG", "CILEGON"] },
       { ro: "JAKARTA", leader: "Rizky Ramadhan", area: "JAKSEL, JAKPUS, JAKUT", keywords: ["JAKSEL", "JAKARTA SELATAN", "JAKPUS", "JAKARTA PUSAT", "JAKUT", "JAKARTA UTARA", "KEMAYORAN", "KELAPA GADING", "TANJUNG PRIOK", "SUDIRMAN", "THAMRIN", "KUNINGAN", "KEBAYORAN"] },
       { ro: "JAKARTA", leader: "Fajar Gunawan", area: "DEPOK JAKTIM BOGOR BEKASI", keywords: ["DEPOK", "JAKTIM", "JAKARTA TIMUR", "BOGOR", "BEKASI", "CIKARANG", "CIBUBUR", "CIBINONG"] },
-      { ro: "JAWA BARAT", leader: "Muhammad Ichsan", area: "KARAWANG TASIK PURWAKARTA KAB BANDUNG", keywords: ["KARAWANG", "TASIK", "TASIKMALAYA", "PURWAKARTA", "SUBANG", "GARUT", "CIAMIS", "BANJAR", "PANGANDARAN", "INDRAMAYU", "CIREBON", "KUNINGAN", "MAJALENGKA", "SUMEDANG", "CIMAHI", "BANDUNG BARAT", "KAB BANDUNG", "KAB. BANDUNG"] },
+      { ro: "JAWA BARAT", leader: "Muhammad Ichsan", area: "KARAWANG TASIK PURWAKARTA KAB BANDUNG", keywords: ["KARAWANG", "TASIK", "TASIKMALAYA", "PURWAKARTA", "SUBANG", "GARUT", "CIAMIS", "BANJAR", "PANGANDARAN", "INDRAMAYU", "CIREBON", "KUNINGAN", "MAJALENGKA", "SUMEDANG", "CIMAHI", "BANDUNG BARAT", "KAB BANDUNG", "KAB. BANDUNG", "KABUPATEN BANDUNG"] },
       { ro: "JAWA BARAT", leader: "Abdul Aziz Alim", area: "KOTA BANDUNG", keywords: ["KOTA BANDUNG", "BANDUNG KOT", "BANDUNG"] },
       { ro: "JAWA BARAT", leader: "Lefridayana Ashendra Putra", area: "CIANJUR SUKABUMI KAB BANDUNG", keywords: ["CIANJUR", "SUKABUMI"] },
       { ro: "JAWA TIMUR", leader: "Bagus Febrianto Pamungkas", area: "MALANG", keywords: ["MALANG", "BATU", "BLITAR", "KEDIRI", "TULUNGAGUNG", "TRENGGALEK", "NGANJUK", "MADIUN", "PONOROGO", "PACITAN", "NGAWI", "MAGETAN", "JEMBER", "BANYUWANGI", "PROBOLINGGO", "PASURUAN", "LUMAJANG", "BONDOWOSO", "SITUBONDO"] },
@@ -569,17 +569,26 @@
             return "";
           };
 
-          const ticketId = findVal([/^ticket\s*id$/i, /^no\.?\s*tiket$/i, /^id\s*tiket$/i, /ticket/i]);
+          // Mendukung kolom "Tiket ID" (Excel Laporan Harian) maupun "Ticket ID"
+          const ticketId = findVal([/^tike[tc]\s*id$/i, /^no\.?\s*tiket$/i, /^id\s*tiket$/i, /tike[tc]\s*id/i]);
           const rawKat = findVal([/^kategori$/i, /^category$/i, /^jenis$/i, /^type$/i, /cm\/sm/i]);
           const kategori = normalizeKategoriClient(rawKat);
-          const tid = findVal([/^tid$/i, /^terminal\s*id$/i, /tid/i]).replace(/[^0-9]/g, "");
-          const merchant = findVal([/^merchant$/i, /^nama\s*merchant$/i, /merchant/i]);
-          const kendala = findVal([/^kendala$/i, /^problem$/i, /^issue$/i, /^keluhan$/i, /kendala/i]);
-          const startSla = findVal([/^start\s*sla$/i, /^waktu\s*input$/i, /^created/i, /^open\s*date/i, /start/i]);
-          const finishDate = findVal([/^finish\s*date$/i, /^waktu\s*selesai$/i, /^closed/i, /^done\s*date/i, /finish/i]);
-          const rawStatus = findVal([/^status$/i, /^status\s*tiket$/i, /status/i]);
-          const channel = findVal([/^channel$/i, /^sumber$/i, /^source$/i, /channel/i]);
-          const kota = findVal([/^kota$/i, /^city$/i, /^kabupaten$/i, /^wilayah$/i, /^ro$/i, /^pelapor$/i, /kota|wilayah|ro/i]);
+          const tid = findVal([/^tid$/i, /^terminal\s*id$/i, /\btid\b/i]).replace(/[^0-9]/g, "");
+
+          // Mendukung "Nama Merchant" maupun "Merchant"
+          const merchant = findVal([/^nama\s*merchant$/i, /^merchant$/i, /merchant/i]);
+
+          // Mendukung "Tag" (kendala di laporan_tiket_*.xlsx) maupun "Kendala" / "Keterangan"
+          const kendala = findVal([/^tag$/i, /^kendala$/i, /^problem$/i, /^issue$/i, /^keluhan$/i, /^keterangan$/i]);
+
+          const startSla = findVal([/^start\s*sla$/i, /^created\s*date$/i, /^waktu\s*input$/i, /^open\s*date/i]);
+          const finishDate = findVal([/^finish\s*date$/i, /^waktu\s*selesai$/i, /^closed/i, /^done\s*date/i]);
+          const rawStatus = findVal([/^status$/i, /^status\s*tiket$/i]);
+          const channel = findVal([/^channel$/i, /^sumber$/i, /^source$/i]);
+
+          // Mendukung "Kabupaten / Kota", "Kanwil", "Provinsi", "Kota", "Pelapor"
+          const kota = findVal([/^kabupaten\s*\/?\s*kota$/i, /^kota$/i, /^city$/i, /^kanwil$/i, /^wilayah$/i, /^ro$/i, /^pelapor$/i]);
+          const kanwil = findVal([/^kanwil$/i, /^provinsi$/i]);
           let leaderExcel = findVal([/^team\s*leader$/i, /^leader$/i, /^tl$/i]);
 
           // Jika baris tanpa Ticket ID (File Request Tiket untuk update Channel via TID)
@@ -596,7 +605,7 @@
                 startSla: "",
                 finishDate: "",
                 leader: "-",
-                pelapor: kota || "-",
+                pelapor: kota || kanwil || "-",
                 sourceMatch: "Channel Sync"
               });
             }
@@ -619,7 +628,7 @@
             sourceMatch = "MERi (TID)";
             countMeri++;
           } else {
-            const areaLeader = matchLeaderByArea(kota + " " + merchant);
+            const areaLeader = matchLeaderByArea(`${kota} ${kanwil} ${merchant}`);
             if (areaLeader) {
               finalLeader = areaLeader;
               sourceMatch = "Kota/RO";
@@ -644,7 +653,7 @@
             startSla,
             finishDate,
             leader: finalLeader,
-            pelapor: kota || "-",
+            pelapor: kota || kanwil || "-",
             sourceMatch
           });
         }
@@ -686,9 +695,9 @@
             <td class="py-2 px-3 mono font-bold text-slate-800">${t.ticketId || '<span class="text-slate-400 italic">(Update Channel)</span>'}</td>
             <td class="py-2 px-3 font-bold">${t.kategori || "-"}</td>
             <td class="py-2 px-3">${stBadge}</td>
-            <td class="py-2 px-3 font-semibold text-sky-700">${t.channel || "-"}</td>
             <td class="py-2 px-3 mono font-bold text-indigo-700">${t.tid}</td>
-            <td class="py-2 px-3 truncate max-w-[180px]" title="${t.merchant}">${t.merchant}</td>
+            <td class="py-2 px-3 truncate max-w-[170px]" title="${t.merchant}">${t.merchant}</td>
+            <td class="py-2 px-3 truncate max-w-[160px] text-slate-600" title="${t.kendala}">${t.kendala}</td>
             <td class="py-2 px-3 mono text-[11px] text-slate-600">${t.startSla || "-"}</td>
             <td class="py-2 px-3 font-bold text-emerald-700">${t.leader}</td>
             <td class="py-2 px-3 text-[11px] text-slate-500">${t.sourceMatch}</td>
@@ -724,7 +733,7 @@
           showToast("Gagal: " + (json.message || "Error server"), "❌");
         }
       } catch (err) {
-        showToast("Gagal terhubung ke Apps Script.", "❌");
+        showToast("Gagal terhubung ke Apps Script. Cek pengaturan API.", "❌");
       } finally {
         btn.disabled = false;
         btn.innerHTML = orig;

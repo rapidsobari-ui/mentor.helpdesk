@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EDC Command Center & SLA Monitor Pro — Unified v5.0</title>
+  <title>EDC Command Center & SLA Monitor Pro — Unified v5.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">EDC Command Center & SLA Monitor Pro</h1>
-            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">v5.0 UNIFIED</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">v5.1 EXPORT & 1-CLICK COPY</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">Monitoring SLA Live • Reminder Auto-Tags • Batch Excel & MERi • Report Done WA</p>
         </div>
@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <!-- Filter & Search Bar -->
+      <!-- Filter, Search & Export Excel Bar -->
       <div class="card-soft p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="setStatusFilter('ALL')" id="btnFilterALL" class="filter-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Semua Aktif</button>
@@ -187,8 +187,11 @@
           <button onclick="setStatusFilter('DONE')" id="btnFilterDONE" class="filter-tab px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">✓ Done</button>
         </div>
 
-        <div class="flex-1 max-w-md">
+        <div class="flex items-center gap-2 flex-1 min-w-[260px] max-w-xl">
           <input type="text" id="searchTicketInput" oninput="renderTicketCards()" placeholder="Cari TID, Ticket ID, Merchant, Leader, Kota..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-indigo-500">
+          <button onclick="exportFilteredTicketsToExcel()" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5" title="Download data sesuai filter aktif ke file Excel">
+            <span>📥</span> Export Excel
+          </button>
         </div>
       </div>
 
@@ -492,7 +495,6 @@
   </div>
 
   <script>
-    // URL WEB APP RESMI MILIK KAKAK (SUDAH TERPASANG LANGSUNG)
     const DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbyxsqgX8ISMKFxqajNODzXth_IhPGaigE3uIzJZo0xW0wuU0NaEQEcbBd51iCYgavCRaQ/exec";
     let webhookUrl = localStorage.getItem("edc_sla_webhook_url") || DEFAULT_WEBHOOK_URL;
 
@@ -504,7 +506,7 @@
     let refreshSecondsLeft = 180;
     let lastAlarmed30Ids = new Set();
 
-    // 23 TEAM LEADER LENGKAP UNTUK MAPPING WILAYAH (BATCH EXCEL & INPUT WA)
+    // 23 TEAM LEADER LENGKAP UNTUK MAPPING WILAYAH
     const LEADER_FALLBACK_RULES = [
       { ro: "BALI-NUSRA", leader: "Arif Novri Rahmad", area: "KOTA DENPASAR", keywords: ["DENPASAR", "GIANYAR", "TABANAN", "KLUNGKUNG", "BANGLI", "KARANGASEM", "BULELENG", "JEMBRANA", "BALI"] },
       { ro: "BALI-NUSRA", leader: "Muhammad Rizqie Maldini", area: "NUSRA", keywords: ["NUSRA", "MATARAM", "LOMBOK", "SUMBAWA", "BIMA", "DOMPU", "KUPANG", "NTT", "NTB", "FLORES", "ENDE", "MAUMERE", "LABUAN BAJO", "SUMBA"] },
@@ -557,6 +559,20 @@
       { leader: "Toya Muthia Septinabilla", leaderTag: "@Toya", adminTags: ["@Cyntia", "@Vicky"], bmTag: "@Cepi", keywords: ["TOYA", "PEKANBARU", "BATAM", "DUMAI", "RIAU", "KEPRI"] },
       { leader: "Bayu Aditama", leaderTag: "@Bayu", adminTags: ["@Cyntia", "@Vicky"], bmTag: "@Cepi", keywords: ["BAYU", "MEDAN", "ACEH", "SIANTAR", "SUMUT"] }
     ];
+
+    // =========================================================================
+    // COPY TEXT HELPER (1-KLIK COPY TID / TICKET ID)
+    // =========================================================================
+    async function quickCopyText(val, label) {
+      const clean = String(val || "").trim();
+      if (!clean || clean === "-") return;
+      try {
+        await navigator.clipboard.writeText(clean);
+        showToast(`${label} disalin: ${clean}`, "📋");
+      } catch (e) {
+        showToast("Gagal menyalin teks.", "❌");
+      }
+    }
 
     // =========================================================================
     // TAB SWITCHER
@@ -633,10 +649,8 @@
           allTickets = json.data;
           refreshSecondsLeft = 180;
 
-          // Update Tab 1 (Monitoring SLA)
           updateSlaDashboardUI();
 
-          // Update Tab 3 (Report Done WA Only)
           doneWaTicketsCache = allTickets.filter(r =>
             String(r.status || "").toUpperCase() === "DONE" && isWhatsAppChannel(r.channel)
           );
@@ -653,7 +667,7 @@
     }
 
     // =========================================================================
-    // TAB 1: MONITORING SLA, REMINDER AUTO-TAGS, PENDING & DONE
+    // TAB 1: MONITORING SLA, EXPORT EXCEL, REMINDER AUTO-TAGS, PENDING & DONE
     // =========================================================================
     function buildTagsForTicket(ticket) {
       const ldrRaw = String(ticket.leader || "").toUpperCase().trim();
@@ -825,6 +839,69 @@
       postToAppsScript({ action: "MARK_REMINDED", stage, ticketIds }).catch(() => {});
     }
 
+    function getFilteredSlaTickets() {
+      const query = document.getElementById("searchTicketInput").value.toLowerCase().trim();
+      return allTickets.filter(t => {
+        const st = String(t.status || "").toUpperCase();
+        const mins = getRemainingMinutes(t);
+
+        if (currentFilter === "ALL" && st !== "ON PROGRESS") return false;
+        if (currentFilter === "OUT_SLA" && (st !== "ON PROGRESS" || mins > 0)) return false;
+        if (currentFilter === "UNDER_30" && (st !== "ON PROGRESS" || mins <= 0 || mins > 30)) return false;
+        if (currentFilter === "UNDER_60" && (st !== "ON PROGRESS" || mins <= 30 || mins > 60)) return false;
+        if (currentFilter === "PENDING" && st !== "PENDING") return false;
+        if (currentFilter === "DONE" && st !== "DONE") return false;
+
+        if (query) {
+          const blob = `${t.tid} ${t.ticketId} ${t.merchant} ${t.kendala} ${t.leader} ${t.pelapor}`.toLowerCase();
+          if (!blob.includes(query)) return false;
+        }
+        return true;
+      });
+    }
+
+    // EXPORT EXCEL SESUAI FILTER AKTIF
+    function exportFilteredTicketsToExcel() {
+      const list = getFilteredSlaTickets();
+      if (!list.length) {
+        showToast("Tidak ada data tiket untuk di-export pada filter ini.", "⚠️");
+        return;
+      }
+
+      const exportRows = list.map((t, idx) => {
+        const st = String(t.status || "").toUpperCase();
+        const deadlineMs = t.batasSlaISO ? new Date(t.batasSlaISO).getTime() : Date.now();
+        const diffMs = deadlineMs - Date.now();
+        const sisaStr = st === "PENDING" ? "DI-PENDING" : st === "DONE" ? "SELESAI" : formatCountdown(diffMs);
+
+        return {
+          "No": idx + 1,
+          "Ticket ID": String(t.ticketId || "-"),
+          "Kategori": String(t.kategori || "CM"),
+          "TID": String(t.tid || "-"),
+          "Merchant": String(t.merchant || "-"),
+          "Kendala": String(t.kendala || "-"),
+          "Team Leader": String(t.leader || "-"),
+          "Tags": buildTagsForTicket(t),
+          "Kota / Pelapor": String(t.pelapor || "-"),
+          "Channel": String(t.channel || "-"),
+          "Start SLA": String(t.waktuTampil || "-"),
+          "Sisa Waktu SLA": sisaStr,
+          "Status": st,
+          "Waktu Selesai / Pending": String(t.waktuSelesai || "-")
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Data_SLA");
+
+      const dateTag = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+      const fileName = `Export_SLA_${currentFilter}_${dateTag}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`Berhasil mengunduh ${exportRows.length} baris ke ${fileName}!`, "📥");
+    }
+
     function updateSlaDashboardUI() {
       const activeTickets = allTickets.filter(t => String(t.status || "").toUpperCase() === "ON PROGRESS");
       const pendingTickets = allTickets.filter(t => String(t.status || "").toUpperCase() === "PENDING");
@@ -887,7 +964,8 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
                 ${mmsBadge}
-                <span class="mono font-bold text-xs text-indigo-700">TID: ${t.tid}</span>
+                <span class="mono font-bold text-xs text-indigo-700 select-all">TID: ${t.tid}</span>
+                <button onclick="quickCopyText('${t.tid}', 'TID')" class="px-1.5 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[10px] font-bold transition" title="Copy TID">📋</button>
                 <span class="px-1.5 py-0.5 rounded bg-${colorTone}-100 text-${colorTone}-800 mono font-bold text-[10px]">Sisa ${sisa}m</span>
               </div>
               <p class="text-xs font-bold text-slate-800 truncate mt-0.5">${t.merchant}</p>
@@ -922,25 +1000,7 @@
 
     function renderTicketCards() {
       const grid = document.getElementById("ticketsGrid");
-      const query = document.getElementById("searchTicketInput").value.toLowerCase().trim();
-
-      const filtered = allTickets.filter(t => {
-        const st = String(t.status || "").toUpperCase();
-        const mins = getRemainingMinutes(t);
-
-        if (currentFilter === "ALL" && st !== "ON PROGRESS") return false;
-        if (currentFilter === "OUT_SLA" && (st !== "ON PROGRESS" || mins > 0)) return false;
-        if (currentFilter === "UNDER_30" && (st !== "ON PROGRESS" || mins <= 0 || mins > 30)) return false;
-        if (currentFilter === "UNDER_60" && (st !== "ON PROGRESS" || mins <= 30 || mins > 60)) return false;
-        if (currentFilter === "PENDING" && st !== "PENDING") return false;
-        if (currentFilter === "DONE" && st !== "DONE") return false;
-
-        if (query) {
-          const blob = `${t.tid} ${t.ticketId} ${t.merchant} ${t.kendala} ${t.leader} ${t.pelapor}`.toLowerCase();
-          if (!blob.includes(query)) return false;
-        }
-        return true;
-      });
+      const filtered = getFilteredSlaTickets();
 
       if (!filtered.length) {
         grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400 text-sm">Tidak ada tiket yang sesuai filter saat ini.</div>`;
@@ -981,21 +1041,28 @@
           <div class="card-soft p-5 flex flex-col justify-between space-y-4 ${st === 'PENDING' ? 'border-amber-300 bg-amber-50/20' : ''}">
             <div>
               <div class="flex items-center justify-between gap-2 mb-2.5">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5">
                   <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">${t.kategori || "CM"}</span>
-                  <span class="mono font-bold text-xs text-slate-800">${t.ticketId}</span>
+                  <span class="mono font-bold text-xs text-slate-800 select-all">${t.ticketId}</span>
+                  <button onclick="quickCopyText('${t.ticketId}', 'Ticket ID')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold transition" title="Copy Ticket ID">📋</button>
                 </div>
                 ${statusBadge}
               </div>
 
-              <div class="mono font-extrabold text-sm text-indigo-700">TID: ${t.tid}</div>
-              <h3 class="font-extrabold text-base text-slate-900 mt-0.5 leading-snug">${t.merchant}</h3>
+              <div class="flex items-center gap-2">
+                <span class="mono font-extrabold text-sm text-indigo-700">TID: <span class="select-all">${t.tid}</span></span>
+                <button onclick="quickCopyText('${t.tid}', 'TID')" class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold transition flex items-center gap-1" title="Copy Nomor TID">
+                  <span>📋</span> Copy TID
+                </button>
+              </div>
 
-              <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700">
+              <h3 class="font-extrabold text-base text-slate-900 mt-1 leading-snug select-all">${t.merchant}</h3>
+
+              <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 select-all">
                 ${t.kendala || "-"}
               </div>
 
-              <div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200/70 text-[11px] font-bold text-emerald-800">
+              <div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200/70 text-[11px] font-bold text-emerald-800 select-all">
                 Tags: ${tags}
               </div>
 
@@ -1022,7 +1089,7 @@
             <div class="pt-3.5 border-t border-slate-100 flex items-end justify-between gap-2">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">SISA WAKTU SLA</span>
-                <span class="mono font-extrabold text-base ${st === 'PENDING' ? 'text-amber-700' : isOut ? 'text-rose-600' : 'text-slate-900'}">
+                <span data-sla-deadline="${t.batasSlaISO || ''}" data-sla-status="${st}" class="sla-live-timer mono font-extrabold text-base ${st === 'PENDING' ? 'text-amber-700' : isOut ? 'text-rose-600' : 'text-slate-900'}">
                   ${st === 'PENDING' ? 'DI-PENDING' : st === 'DONE' ? 'SELESAI' : formatCountdown(diffMs)}
                 </span>
               </div>
@@ -1031,6 +1098,24 @@
           </div>
         `;
       }).join("");
+    }
+
+    // PEMBARUAN HANYA ANGKA DETIK SLA TANPA MERENDER ULANG KARTU (ANTI-MENTAL SAAT DIBLOK)
+    function updateLiveCountdownTextsOnly() {
+      document.querySelectorAll(".sla-live-timer").forEach(el => {
+        const st = el.getAttribute("data-sla-status");
+        if (st !== "ON PROGRESS") return;
+        const iso = el.getAttribute("data-sla-deadline");
+        if (!iso) return;
+        const deadlineMs = new Date(iso).getTime();
+        if (isNaN(deadlineMs)) return;
+        const diffMs = deadlineMs - Date.now();
+        el.textContent = formatCountdown(diffMs);
+        if (diffMs < 0) {
+          el.classList.remove("text-slate-900");
+          el.classList.add("text-rose-600");
+        }
+      });
     }
 
     // =========================================================================
@@ -1609,7 +1694,7 @@
       document.getElementById("toastMsg").textContent = msg;
       document.getElementById("toastIcon").textContent = icon;
       toast.classList.remove("translate-y-20", "opacity-0");
-      setTimeout(() => toast.classList.add("translate-y-20", "opacity-0"), 4200);
+      setTimeout(() => toast.classList.add("translate-y-20", "opacity-0"), 3600);
     }
 
     function renderRefKotaTable() {
@@ -1633,7 +1718,9 @@
         syncAllDataFromSheet(false);
       }
       document.getElementById("refreshCountdown").textContent = refreshSecondsLeft + "s";
-      if (allTickets.length > 0) renderTicketCards();
+
+      // Hanya perbarui teks detik SLA agar blok/seleksi teks tidak pernah mental
+      updateLiveCountdownTextsOnly();
     }
 
     window.addEventListener("DOMContentLoaded", async () => {
